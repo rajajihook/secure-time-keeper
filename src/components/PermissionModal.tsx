@@ -14,21 +14,21 @@ const permissionContent = {
   camera: {
     icon: Camera,
     title: "Camera Access Required",
-    description: "We use your camera to verify identity for attendance. Photos are stored securely and used only for attendance verification.",
+    description: "Confirm your selfie to save it with your attendance record.",
     benefits: [
       "Quick and secure check-in",
-      "Face verification for your safety",
-      "Photos stored with encryption"
+      "Review before saving",
+      "Retake if needed"
     ]
   },
   location: {
     icon: MapPin,
     title: "Location Access Required",
-    description: "We need your location to confirm you're on site and to send hourly location updates while you're working. You may revoke this at any time.",
+    description: "Your check-in screen explains when location is collected.",
     benefits: [
-      "Verify your work location",
-      "Automatic hourly updates",
-      "Full control in settings"
+      "Record your check-in location",
+      "Capture your checkout location",
+      "Review your attendance history"
     ]
   }
 };

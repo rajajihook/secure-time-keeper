@@ -1,12 +1,20 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'app.lovable.c7eab705eba245e59b2163f751545363',
+  appId: 'com.attendify.app',
   appName: 'Attendify',
   webDir: 'dist',
-  server: {
-    url: 'https://c7eab705-eba2-45e5-9b21-63f751545363.lovableproject.com?forceHideBadge=true',
-    cleartext: true
+  android: { useLegacyBridge: true },
+  plugins: {
+    Camera: {
+      androidxExifInterfaceVersion: '1.3.6'
+    },
+    Geolocation: {
+      // Use high accuracy for on-site verification
+    },
+    BackgroundGeolocation: {
+      // Background location tracking configuration
+    }
   }
 };
 

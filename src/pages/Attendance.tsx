@@ -1,277 +1,170 @@
-import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
-import { useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Camera, MapPin, UserRound, History } from "lucide-react";
+import { toast } from "sonner";
+import { Selfie } from "@/platform/Selfie";
+import { getCurrentLocation, capturePhoto, isNative } from "@/lib/native";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { StatusBadge } from "@/components/StatusBadge";
 import { MobileLayout } from "@/components/MobileLayout";
-import { Camera, MapPin, Check, RefreshCw, User, Clock, Crosshair, Loader2 } from "lucide-react";
-import { toast } from "sonner";
-import { useCamera } from "@/hooks/use-camera";
-import { useGeolocation } from "@/hooks/use-geolocation";
+import { labels, descriptions, type Mode } from "@/features/location/policy";
+import type { useShifts } from "@/features/attendance/shifts";
 
-type AttendanceStep = "pre-checkin" | "camera" | "confirm" | "success";
+type Props = {
+  name: string;
+  mode: Mode;
+  change: ReturnType<typeof useShifts>["change"];
+  shiftId?: number;
+  cancel?: () => void;
+  nativeOnly?: boolean;
+};
 
-export default function Attendance() {
-  const navigate = useNavigate();
-  const [step, setStep] = useState<AttendanceStep>("pre-checkin");
-  
-  const { photo, isCapturing, takePhoto, clearPhoto } = useCamera();
-  const { location, isLoading: isLocationLoading, getCurrentPosition } = useGeolocation();
-
-  const currentTime = new Date().toLocaleTimeString("en-US", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  });
-
-  const currentDate = new Date().toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  });
-
-  // Get location on mount
-  useEffect(() => {
-    getCurrentPosition();
-  }, [getCurrentPosition]);
-
-  const locationFixed = !!location;
-  const locationAddress = location 
-    ? `${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}`
-    : "Acquiring location...";
-
-  const handleTakePhoto = async () => {
-    const capturedPhoto = await takePhoto();
-    if (capturedPhoto) {
-      setStep("confirm");
-      toast.success("Photo captured!");
-    } else {
-      toast.error("Failed to capture photo. Please try again.");
+export default function Attendance({
+  name,
+  mode,
+  change,
+  shiftId,
+  cancel,
+  nativeOnly,
+}: Props) {
+  const [camera, setCamera] = useState(false);
+  const [photo, setPhoto] = useState("");
+  const [busy, setBusy] = useState(false);
+  const waiting = busy || change.isPending;
+  const blocked = nativeOnly && !isNative();
+  const title = shiftId ? "Check out" : "Check in";
+  const preview = (data: string) => {
+    setPhoto(data);
+    setCamera(false);
+  };
+  async function open() {
+    if (!isNative()) return setCamera(true);
+    setBusy(true);
+    try {
+      preview((await capturePhoto()).base64);
+    } catch {
+      toast.error("Camera unavailable. Check permissions and try again.");
+    } finally {
+      setBusy(false);
     }
-  };
-
-  const handleRetake = () => {
-    clearPhoto();
-    handleTakePhoto();
-  };
-
-  const handleMarkAttendance = () => {
-    setStep("success");
-    toast.success("Attendance marked successfully!");
-  };
-
-  const handleStartDay = () => {
-    navigate("/tracking");
-  };
-
-  const handleRefreshLocation = () => {
-    getCurrentPosition();
-    toast("Refreshing location...");
-  };
+  }
+  async function confirm() {
+    setBusy(true);
+    try {
+      const point = mode === "off" ? undefined : await getCurrentLocation();
+      change.mutate({
+        action: shiftId ? "end" : "start",
+        id: shiftId,
+        mode,
+        photo,
+        point,
+      });
+    } catch {
+      toast.error(
+        "A fresh location is required. Enable location access and retry.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
-    <MobileLayout
-      showHeader
-      headerContent={
-        <div className="flex items-center justify-between px-4 py-3">
+    <MobileLayout className="safe-top safe-bottom">
+      <div className="p-5 space-y-5">
+        <div className="flex items-center justify-between">
           <div>
-            <p className="text-xs text-muted-foreground">Good morning</p>
-            <h1 className="font-bold text-foreground">John Doe</h1>
+            <p className="text-sm text-muted-foreground">Workday</p>
+            <h1 className="font-bold text-xl break-all">{name}</h1>
           </div>
-          <button 
-            onClick={() => navigate("/settings")}
-            className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center touch-target"
+          <Link
+            aria-label="Account"
+            to="/settings"
+            className="rounded-full bg-primary/10 p-3 text-primary"
           >
-            <User className="w-5 h-5 text-primary" />
-          </button>
+            <UserRound />
+          </Link>
         </div>
-      }
-    >
-      <div className="flex-1 flex flex-col p-4">
-        {step === "pre-checkin" && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="flex-1 flex flex-col space-y-6"
-          >
-            <Card variant="gradient" className="p-6 text-center">
-              <p className="text-muted-foreground text-sm">{currentDate}</p>
-              <p className="text-4xl font-bold text-foreground mt-1">{currentTime}</p>
+        {camera ? (
+          <Selfie capture={preview} cancel={() => setCamera(false)} />
+        ) : (
+          <>
+            <Card variant="gradient" className="p-5 space-y-2">
+              <p className="text-muted-foreground">
+                {new Date().toLocaleDateString([], { dateStyle: "full" })}
+              </p>
+              <h2 className="text-3xl font-bold">{title}</h2>
+              <p className="text-sm">
+                Confirm your selfie to {shiftId ? "end" : "start"} your shift.
+                The photo will be saved to your attendance record.
+              </p>
             </Card>
-
-            <Card variant="elevated" className="p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
-                    <MapPin className="w-5 h-5 text-primary" />
-                  </div>
-                  <div>
-                    <p className="font-medium text-foreground text-sm">Location Status</p>
-                    <p className="text-xs text-muted-foreground">{locationAddress}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <StatusBadge 
-                    variant={isLocationLoading ? "info" : locationFixed ? "active" : "error"} 
-                    pulse={isLocationLoading || locationFixed}
-                  >
-                    {isLocationLoading ? "Acquiring" : locationFixed ? "Fixed" : "No GPS"}
-                  </StatusBadge>
-                  <button 
-                    onClick={handleRefreshLocation}
-                    className="p-2 rounded-full hover:bg-muted transition-colors"
-                    disabled={isLocationLoading}
-                  >
-                    <RefreshCw className={`w-4 h-4 text-muted-foreground ${isLocationLoading ? "animate-spin" : ""}`} />
-                  </button>
-                </div>
-              </div>
-
-              <div className="h-32 rounded-xl bg-muted overflow-hidden relative">
-                <div className="absolute inset-0 bg-gradient-to-br from-primary/20 to-info/20 flex items-center justify-center">
-                  <div className="text-center">
-                    <Crosshair className="w-8 h-8 text-primary mx-auto mb-2" />
-                    <p className="text-xs text-muted-foreground">
-                      {locationFixed 
-                        ? `Accuracy: ${location?.accuracy.toFixed(0)}m` 
-                        : "Map Preview"}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </Card>
-
-            <Card variant="elevated" className="p-5">
-              <div className="flex items-center gap-4">
-                <div className="w-20 h-20 rounded-2xl bg-muted flex items-center justify-center border-2 border-dashed border-border">
-                  <Camera className="w-8 h-8 text-muted-foreground" />
-                </div>
-                <div className="flex-1">
-                  <p className="font-semibold text-foreground">Face Verification</p>
-                  <p className="text-sm text-muted-foreground">Take a selfie to verify your identity</p>
-                </div>
-              </div>
-            </Card>
-
-            <div className="flex-1" />
-
-            <Button
-              className="w-full animate-pulse-glow"
-              size="lg"
-              onClick={handleTakePhoto}
-              disabled={!locationFixed || isCapturing}
-            >
-              {isCapturing ? (
-                <>
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                  Opening Camera...
-                </>
-              ) : (
-                <>
-                  <Camera className="w-5 h-5" />
-                  Take Photo & Check In
-                </>
+            {photo && (
+              <img
+                className="w-full max-h-[42dvh] object-contain rounded-xl"
+                src={"data:image/jpeg;base64," + photo}
+                alt="Review selfie"
+              />
+            )}
+            <Card className="p-5 space-y-2">
+              <h3 className="flex items-center gap-2 font-semibold">
+                <MapPin className="text-primary w-5" />
+                {labels[mode]}
+              </h3>
+              <p className="text-sm text-muted-foreground">
+                {descriptions[mode]}
+              </p>
+              {mode === "periodic" && !isNative() && (
+                <p className="text-sm">
+                  {blocked
+                    ? "Use the mobile app for this assignment."
+                    : "Keep this page visible. Closing or hiding it can cause missed readings."}
+                </p>
               )}
-            </Button>
-          </motion.div>
-        )}
-
-        {step === "confirm" && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="flex-1 flex flex-col space-y-6"
-          >
-            <div className="text-center space-y-2">
-              <h2 className="text-xl font-bold text-foreground">Confirm Your Photo</h2>
-              <p className="text-sm text-muted-foreground">Make sure your face is clearly visible</p>
-            </div>
-
-            <Card variant="elevated" className="p-4 overflow-hidden">
-              <div className="aspect-[3/4] bg-muted rounded-xl flex items-center justify-center overflow-hidden">
-                {photo?.base64 ? (
-                  <img 
-                    src={`data:image/jpeg;base64,${photo.base64}`} 
-                    alt="Captured selfie" 
-                    className="w-full h-full object-cover rounded-xl"
-                  />
-                ) : (
-                  <div className="text-center space-y-2">
-                    <div className="w-16 h-16 rounded-full gradient-primary mx-auto flex items-center justify-center">
-                      <User className="w-8 h-8 text-primary-foreground" />
-                    </div>
-                    <p className="text-xs text-muted-foreground">Photo Preview</p>
-                  </div>
-                )}
-              </div>
             </Card>
-
-            <div className="flex gap-3">
-              <Button variant="secondary" className="flex-1" onClick={handleRetake} disabled={isCapturing}>
-                {isCapturing ? (
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                ) : (
-                  <RefreshCw className="w-5 h-5" />
-                )}
-                Retake
-              </Button>
-              <Button className="flex-1" onClick={handleMarkAttendance}>
-                <Check className="w-5 h-5" />
-                Confirm
-              </Button>
-            </div>
-          </motion.div>
-        )}
-
-        {step === "success" && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="flex-1 flex flex-col items-center justify-center text-center space-y-6"
-          >
-            <motion.div
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              transition={{ type: "spring", delay: 0.2 }}
-              className="w-24 h-24 rounded-full gradient-success flex items-center justify-center shadow-elevated"
-            >
-              <Check className="w-12 h-12 text-success-foreground" />
-            </motion.div>
-
-            <div className="space-y-2">
-              <h2 className="text-2xl font-bold text-foreground">Check-In Successful!</h2>
-              <p className="text-muted-foreground">Your attendance has been recorded</p>
-            </div>
-
-            <Card variant="gradient" className="p-5 w-full space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-muted-foreground" />
-                  <span className="text-sm text-muted-foreground">Time</span>
+            {!blocked &&
+              (!photo ? (
+                <Button
+                  size="lg"
+                  className="w-full"
+                  disabled={waiting}
+                  onClick={open}
+                >
+                  <Camera />
+                  Take {shiftId ? "checkout" : "check-in"} selfie
+                </Button>
+              ) : (
+                <div className="flex gap-2">
+                  <Button variant="secondary" disabled={waiting} onClick={open}>
+                    Retake
+                  </Button>
+                  <Button
+                    className="flex-1"
+                    disabled={waiting}
+                    onClick={confirm}
+                  >
+                    {waiting ? "Saving…" : "Confirm " + title.toLowerCase()}
+                  </Button>
                 </div>
-                <span className="font-semibold text-foreground">{currentTime}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-muted-foreground" />
-                  <span className="text-sm text-muted-foreground">Location</span>
-                </div>
-                <span className="font-semibold text-foreground text-right text-sm">
-                  {locationAddress}
-                </span>
-              </div>
-            </Card>
-
-            <div className="flex-1" />
-
-            <Button className="w-full" size="lg" onClick={handleStartDay}>
-              Start Your Day
-            </Button>
-            <Button variant="ghost" className="w-full" onClick={() => navigate("/history")}>
-              View History
-            </Button>
-          </motion.div>
+              ))}
+            {shiftId ? (
+              <Button
+                variant="ghost"
+                className="w-full"
+                disabled={waiting}
+                onClick={cancel}
+              >
+                Return to shift
+              </Button>
+            ) : (
+              <Link
+                className="flex justify-center gap-2 text-primary"
+                to="/history"
+              >
+                <History size={20} />
+                Attendance history
+              </Link>
+            )}
+          </>
         )}
       </div>
     </MobileLayout>

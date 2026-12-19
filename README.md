@@ -1,3 +1,9 @@
+# Attendify
+
+Read the [owner’s guide](OWNER_GUIDE.md) for current features, decisions and rollout limitations.
+
+See [employee web setup](WEB_SETUP.md) for the API, browser requirements and tests. The original scaffold notes follow.
+
 # Welcome to your Lovable project
 
 ## Project info
