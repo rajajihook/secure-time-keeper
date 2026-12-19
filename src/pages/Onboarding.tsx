@@ -8,19 +8,19 @@ const slides = [
   {
     icon: Camera,
     title: "Face Check-In",
-    description: "Quick and secure attendance with face verification. Just take a selfie to mark your arrival.",
+    description: "Take a selfie and confirm it to record your arrival.",
     color: "primary"
   },
   {
     icon: MapPin,
     title: "Location Tracking",
-    description: "Automatic GPS tracking while you work. We'll record your location hourly to verify on-site presence.",
+    description: "Your employer selects whether location is recorded during shifts, at check-in and checkout only, or never.",
     color: "info"
   },
   {
     icon: Shield,
     title: "Privacy First",
-    description: "Your data is encrypted and secure. You control when tracking starts and stops. Full transparency always.",
+    description: "Review your location setting before check-in. Take a second selfie when you check out.",
     color: "success"
   }
 ];

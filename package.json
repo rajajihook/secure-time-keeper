@@ -8,7 +8,8 @@
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "api": "python3 -m server.app"
   },
   "dependencies": {
     "@capacitor-community/background-geolocation": "^1.2.26",

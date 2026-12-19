@@ -17,7 +17,7 @@ export function MobileLayout({
   bottomContent,
 }: MobileLayoutProps) {
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    <div className="min-h-screen min-h-[100dvh] w-full max-w-lg mx-auto bg-background flex flex-col">
       {showHeader && headerContent && (
         <header className="sticky top-0 z-50 safe-top bg-background/80 backdrop-blur-lg border-b border-border">
           {headerContent}
